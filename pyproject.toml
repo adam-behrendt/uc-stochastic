@@ -1,0 +1,26 @@
+[project]
+name = "uc-stochastic"
+version = "0.1.0"
+description = "A reserve rule versus two-stage stochastic unit commitment under wind uncertainty"
+requires-python = ">=3.12"
+dependencies = [
+    "highspy",
+    "linopy",
+    "numpy",
+    "pandas",
+    "xarray",
+]
+
+[project.optional-dependencies]
+gurobi = ["gurobipy"]
+
+[dependency-groups]
+dev = ["pytest"]
+data = ["python-calamine"]
+writeup = ["matplotlib"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120

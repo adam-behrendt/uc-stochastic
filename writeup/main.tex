@@ -1,0 +1,307 @@
+\documentclass[11pt]{article}
+
+\usepackage[letterpaper,margin=1.15in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmainfont{texgyrepagella}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmathfont{texgyrepagella-math.otf}
+\usepackage{booktabs,tabularx,makecell}
+\usepackage{graphicx}
+\usepackage{placeins}
+\usepackage{siunitx}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xcolor}
+\usepackage[colorlinks,linkcolor=teal!70!black,citecolor=teal!70!black,urlcolor=teal!70!black]{hyperref}
+
+\sisetup{group-separator={,},group-minimum-digits=4}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{3pt}
+\renewcommand{\arraystretch}{1.12}
+
+\newcommand{\Gs}{\mathcal{G}^{\mathrm{s}}}
+\newcommand{\Gf}{\mathcal{G}^{\mathrm{f}}}
+\newcommand{\Pmax}{\overline{P}}
+\newcommand{\Pmin}{\underline{P}}
+
+\title{\textbf{Stochastic Unit Commitment under Wind Uncertainty}\\[4pt]
+\large A Fixed Reserve Rule versus a Two-Stage Stochastic Program}
+\author{Adam Behrendt}
+\date{Draft, \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Power system operators decide one day in advance which generating units will run, before they know how much wind power will be available. In practice this decision is commonly based on the wind forecast, and a reserve rule sets aside spare capacity in case the forecast is wrong. We compare such a rule with a two-stage stochastic program that plans directly against a set of possible wind outcomes. We build a test system from public data on the New England generating fleet and evaluate each plan on wind outcomes that were not used to compute it. With the 3.2~GW of wind in service in late 2026 the two approaches cost nearly the same. With 12~GW of wind and large forecast errors the stochastic plan lowers the expected daily cost by 2 to 33 percent relative to the best rule tested. It does so by hedging. It starts more low-cost units in advance, which costs slightly more on days with ample wind and far less on days when wind falls short of its forecast.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+Electricity is difficult to store, so supply must match demand at every moment. Power system operators therefore plan one day ahead. They decide which generating units will run in each hour of the next day, a problem known as \emph{unit commitment}. The decision is made in advance because many units take hours to start.
+
+Not everything is known when this decision is made. Demand can be forecast accurately but wind output cannot. If wind falls short of its forecast, the gap must be covered at short notice by units that are already running or by small turbines that start quickly but can be expensive to run. If that is not enough then some demand goes unserved.
+
+In practice the plan is commonly computed from the forecast alone and the uncertainty is handled by a \emph{reserve rule}, which requires a certain amount of spare capacity. Such a rule is simple and transparent. However, the amount it requires does not depend on how uncertain the forecast is, and the rule does not consider what the spare capacity costs to use. The alternative is a two-stage stochastic program. It considers many possible wind outcomes, called \emph{scenarios}, and chooses the plan with the lowest expected cost across them. In other words, it hedges.
+
+In this report we ask how much a reserve rule costs relative to a stochastic plan and when the difference matters. We build a test system from public data on the New England generating fleet and study four days over a range of wind capacities and forecast errors. We find that the two approaches cost nearly the same with the 3.2~GW of wind in service in late 2026. With 12~GW of wind and large forecast errors the stochastic plan lowers the expected daily cost by 2 to 33 percent. It does so by starting more low-cost units in advance, which costs slightly more when wind is ample and far less when wind falls short.
+
+\section{Problem Description}\label{sec:problem}
+
+In this section we describe the problem informally and define the terms we use. The mathematical model follows in Section~\ref{sec:model}.
+
+\paragraph{Demand and wind.}
+Power is a rate, measured in megawatts (MW) or gigawatts (1~GW is \num{1000}~MW). Energy is power over time, measured in megawatt-hours (MWh). We plan one day in 24 hourly steps and treat demand as known. Part of the demand is served by sources that we take as fixed, such as nuclear, hydro, solar and imports. Demand minus these sources is the \emph{net load}. Wind serves part of the net load and the rest must be served by units that burn fuel. We call the rest the \emph{remaining demand}. It is uncertain because wind is uncertain. Wind that the system cannot absorb is discarded, which is called \emph{curtailment}.
+
+\paragraph{Units and reserve.}
+The units that burn fuel are of two kinds. \emph{Slow units} include efficient gas plants (combined cycles), which are the cheapest to run on a normal day, and older steam plants. They must be scheduled a day ahead. Once on they must stay on for several hours and produce at least a minimum output. \emph{Fast units} are small gas and oil turbines that start within the hour but cost more to run, especially those that burn oil. Choosing which units are on is called the \emph{commitment} and choosing how much each produces is called the \emph{dispatch}. Operators also require spare capacity, called \emph{reserve}, that is large enough to cover the loss of the largest unit. This loss is the \emph{contingency}. Unused capacity on slow units that are on counts as reserve, and so does unused fast capacity.
+
+\paragraph{Two stages.}
+The commitment of the slow units is chosen a day ahead, before wind is known. The dispatch of all units is chosen once wind is known, and fast units can be started as needed. Demand that cannot be served is penalized at \$\num{10000}/MWh and a shortfall in reserve at \$\num{1000}/MWh. The objective is the total cost of fuel, start-ups and penalties.
+
+\paragraph{Two plans.}
+The \emph{deterministic plan} assumes that wind will equal its forecast. To protect against forecast errors it adds a fraction $\alpha$ of the forecast wind to the reserve requirement. This is the reserve rule and we consider $\alpha$ equal to 0, 0.1, 0.2 and 0.3. We often refer to this plan simply as the rule. The \emph{stochastic plan} minimizes the expected cost over a sample of wind scenarios and uses no wind reserve. We evaluate every plan on the same 500 new scenarios. For each scenario we fix the commitment of the plan and compute the least-cost dispatch.
+
+\section{System and Data}\label{sec:data}
+
+Every input is taken from a public source. We use typical values where plant-specific data are not published.
+
+\paragraph{Fleet.}
+We group the fuel-burning capacity in New England into seven clusters of identical units (Table~\ref{tab:fleet}). Capacities come from the EIA generator inventory~\cite{eia860m}. Fuel efficiency is measured by the \emph{heat rate}, the fuel burned per unit of electricity, which we compute for each plant from its 2025 fuel use and generation~\cite{eia923}. Combined-cycle plants make up most of the fleet, so we split them into three tiers by efficiency. Operating limits such as minimum output are not published for individual plants. We take typical values by unit type from a public test system~\cite{rtsgmlc}.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{The fleet. CC denotes combined cycle. Heat rate is the fuel burned per unit of electricity (Btu/kWh). Min and Ramp are the minimum output and the largest hourly change in output, as fractions of capacity. Up and Down are the minimum hours on and off. Start fuel is the fuel burned per start (MMBtu per MW). The last two clusters are fast and have no operating limits in the model.}
+\label{tab:fleet}
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+Cluster & Fuel & Units & MW/unit & MW & \makecell[r]{Heat\\rate} & Min & Ramp & Up & Down & \makecell[r]{Start\\fuel} \\
+\midrule
+CC, efficient & gas & 12 & 364 & \num{4374} & \num{6875} & 0.48 & 0.70 & 8 & 5 & 12.8 \\
+CC, mid & gas & 8 & 563 & \num{4507} & \num{7422} & 0.48 & 0.70 & 8 & 5 & 12.8 \\
+CC, old & gas & 15 & 343 & \num{5151} & \num{7868} & 0.48 & 0.70 & 8 & 5 & 12.8 \\
+Oil steam & heating oil & 6 & 603 & \num{3616} & \num{12168} & 0.40 & 1.00 & 8 & 8 & 48.0 \\
+Coal steam & coal & 1 & 438 & 438 & \num{11338} & 0.40 & 0.69 & 24 & 48 & 28.9 \\
+\addlinespace
+Gas turbine & gas & 18 & 96 & \num{1728} & \num{10955} & -- & -- & -- & -- & -- \\
+Oil turbine & diesel & 33 & 59 & \num{1940} & \num{11631} & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Days.}
+Hourly demand and generation by source for New England come from the EIA~\cite{eia930}. We fix every source other than wind and the fuel-burning units at its actual output and subtract it from demand to obtain the net load. For the wind forecast we use the actual wind output on each day per MW of wind capacity in service, scaled by the installed capacity under study. We study four days (Table~\ref{tab:days}): a typical winter weekday, a cold snap in January 2026 when the price of natural gas reached a record, the windiest day of autumn 2026 and the day with the largest three-hour drop in wind output. We refer to the last as the wind-ramp day.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{The four days. Net load is given as its range over the day. Mean wind output is a fraction of installed wind capacity. The last three columns are fuel prices (\$/MMBtu).}
+\label{tab:days}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Day & Date & \makecell[r]{Peak load\\(MW)} & \makecell[r]{Net load\\(MW)} & \makecell[r]{Mean wind\\output} & Gas & Diesel & \makecell[r]{Heating\\oil} \\
+\midrule
+Typical & Thu 5 Mar 2026 & \num{16674} & \num{7412}--\num{9807} & 0.29 & 2.90 & 25.63 & 24.35 \\
+Cold snap & Tue 27 Jan 2026 & \num{19563} & \num{9117}--\num{12526} & 0.43 & 173.00 & 17.23 & 16.04 \\
+Windy & Fri 30 Oct 2026 & \num{13449} & \num{5502}--\num{9136} & 0.63 & 2.42 & 35.49 & 33.99 \\
+Wind ramp & Fri 2 Oct 2026 & \num{15866} & \num{7190}--\num{11698} & 0.50 & 2.90 & 34.02 & 32.23 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Prices and penalties.}
+Fuel prices are daily spot prices~\cite{eiaspot}. Gas is priced at the U.S.\ benchmark except on the cold-snap day, when the price of gas delivered into New England reached \$173/MMBtu against a benchmark near \$31~\cite{reuters2026}. Outside winter the two prices are within \$0.43 of each other on average~\cite{eiaalgonquin}. Coal is priced at the 2025 U.S.\ average~\cite{eia923}. Unserved demand costs $V = \$\num{10000}$/MWh. A reserve shortfall costs $\rho = \$\num{1000}$/MWh, the penalty used in the New England market~\cite{ferc2014}. The contingency is $K = \num{1252}$~MW, the largest nuclear unit in the region.
+
+\section{Model}\label{sec:model}
+
+The units within a cluster are identical, so we track the number of units that are on in each cluster and not the status of each unit~\cite{palmintier2014}. This keeps the number of integer variables small.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textit{Sets}} \\
+$\mathcal{T}$ & hours $1,\dots,24$; the day is cyclic, so $t-k$ is taken modulo 24 \\
+$\Gs, \Gf$ & slow clusters, committed a day ahead; fast clusters, available in every scenario \\
+$\mathcal{S}$ & wind scenarios, with probabilities $\pi_s$ \\
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Parameters}} \\
+$N_g$, $\Pmax_g$, $\Pmin_g$ & units in cluster $g$; capacity and minimum output per unit (MW) \\
+$R_g$ & ramp limit per unit that is on (MW/h) \\
+$U_g$, $D_g$ & minimum up and down times (h), capped at 24 \\
+$c_g$ & fuel cost $h_g \phi_g$ (\$/MWh), from heat rate $h_g$ (MMBtu/MWh) and fuel price $\phi_g$ (\$/MMBtu) \\
+$C_g$ & start-up cost $e_g \Pmax_g \phi_g$ (\$ per start), from start fuel $e_g$ (MMBtu/MW), $g \in \Gs$ \\
+$L_t$ & net load (MW) \\
+$W_{ts}$, $\overline{W}_t$ & wind available in scenario $s$; expected wind $\sum_s \pi_s W_{ts}$ (MW) \\
+$K$, $\alpha$ & contingency (MW); wind reserve as a fraction of expected wind \\
+$V$, $\rho$ & penalties for unserved demand and reserve shortfall (\$/MWh) \\
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{First-stage variables}, $g \in \Gs$} \\
+$u_{gt}, v_{gt}, w_{gt} \in \{0,\dots,N_g\}$ & units on, started and shut down \\
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Second-stage variables}, per scenario $s$} \\
+$p_{gts} \ge 0$ & output of cluster $g$ (MW) \\
+$\ell_{ts} \in [0, L_t]$, $\omega_{ts} \in [0, W_{ts}]$ & unserved demand and curtailed wind (MW) \\
+$r_{ts} \ge 0$ & reserve shortfall (MW) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{equation}
+\min \;\; \sum_{g \in \Gs} \sum_{t} C_g v_{gt}
+\;+\; \sum_{s} \pi_s \Big[ \sum_{g,t} c_g p_{gts} + \sum_t \big( V \ell_{ts} + \rho\, r_{ts} \big) \Big]
+\label{eq:obj}
+\end{equation}
+subject to, for all $t \in \mathcal{T}$ and $s \in \mathcal{S}$:
+
+\noindent\textit{Commitment}, $g \in \Gs$:
+\begin{align}
+u_{gt} - u_{g,t-1} &= v_{gt} - w_{gt} \label{eq:transition} \\
+\textstyle\sum_{k=0}^{U_g-1} v_{g,t-k} &\le u_{gt} \label{eq:minup} \\
+\textstyle\sum_{k=0}^{D_g-1} w_{g,t-k} &\le N_g - u_{gt} \label{eq:mindown}
+\end{align}
+\textit{Dispatch}, $g \in \Gs$:
+\begin{align}
+\Pmin_g u_{gt} \;\le\; p_{gts} &\;\le\; \Pmax_g u_{gt} \label{eq:limits} \\
+p_{gts} - p_{g,t-1,s} &\le R_g u_{gt} \label{eq:rampup} \\
+p_{g,t-1,s} - p_{gts} &\le R_g u_{g,t-1} \label{eq:rampdown}
+\end{align}
+\textit{Fast units}, $g \in \Gf$:
+\begin{equation}
+p_{gts} \le N_g \Pmax_g \label{eq:fastlimit}
+\end{equation}
+\textit{Balance and reserve}:
+\begin{align}
+\sum_{g} p_{gts} + \ell_{ts} - \omega_{ts} &= L_t - W_{ts} && (\lambda_{ts}) \label{eq:balance} \\
+\sum_{g \in \Gs} \big( \Pmax_g u_{gt} - p_{gts} \big) + \sum_{g \in \Gf} \big( N_g \Pmax_g - p_{gts} \big) + r_{ts} &\ge K + \alpha \overline{W}_t \label{eq:reserve}
+\end{align}
+
+The objective~\eqref{eq:obj} is the cost of starting slow units plus the expected cost of fuel and penalties. Constraints~\eqref{eq:transition}--\eqref{eq:mindown} track start-ups and shut-downs and enforce the minimum up and down times~\cite{rajan2005}. Constraints~\eqref{eq:limits}--\eqref{eq:rampdown} keep the output of slow units within their limits. Fast units are limited only by their total capacity~\eqref{eq:fastlimit}. Constraint~\eqref{eq:balance} requires output plus unserved demand minus curtailed wind to equal the remaining demand. Constraint~\eqref{eq:reserve} requires the spare capacity plus any shortfall to cover the contingency plus a fraction $\alpha$ of expected wind.
+
+\paragraph{Three uses of one model.}
+The deterministic plan, the stochastic plan and the evaluation are the same model with different inputs:
+
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+ & Scenarios $\mathcal{S}$ & Wind reserve $\alpha$ & Commitment $u$ \\
+\midrule
+Deterministic plan & the forecast alone & 0, 0.1, 0.2 or 0.3 & optimized \\
+Stochastic plan & 200 sampled scenarios & 0 & optimized \\
+Evaluation & 500 new scenarios & 0 & fixed from a plan \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The two plans are mixed-integer programs, which we solve to a relative optimality gap of $10^{-4}$. With the commitment fixed the evaluation is a linear program. Note that the wind reserve applies only when computing the deterministic plan. In the evaluation every plan faces the contingency requirement alone.
+
+\paragraph{Prices.}
+We also report hourly prices because they show when the system is under stress. The price is the cost of serving one more MWh of demand, i.e., the dual variable $\lambda_{ts}$ of the balance constraint in the evaluation divided by the scenario probability~\cite{oneill2005}. It equals the fuel cost of the most expensive unit in use, plus $\rho$ when reserve is short. It equals $V$ when demand goes unserved.
+
+\paragraph{Modeling choices.}
+We made the following choices to keep the model small and its results easy to interpret.
+\begin{itemize}
+\item \textbf{Cyclic day.} Hour 1 follows hour 24, so we need no assumption about which units are on at the start of the day.
+\item \textbf{Fast units.} Their full capacity is available in every hour of the second stage~\cite{papavasiliou2013}. We ignore their start-up costs and minimum output, a mild approximation because each unit is small (59 to 96~MW). This keeps the second stage a linear program.
+\item \textbf{Reserve.} Unused fast capacity counts as reserve, as it does in practice for reserve that need not already be running. The fleet has 3.7~GW of it, which matters for the results.
+\item \textbf{Ramping.} Every slow cluster can cross its full output range within the hour ($R_g \ge \Pmax_g - \Pmin_g$ and $R_g \ge \Pmin_g$), so all spare capacity counted in~\eqref{eq:reserve} can be delivered.
+\item \textbf{Costs.} The fuel cost per MWh is constant for each cluster. Curtailing wind has no direct cost.
+\item \textbf{Fixed sources.} Imports, nuclear, hydro, solar and storage follow their actual output and do not respond to the plan.
+\end{itemize}
+
+\section{Experiments}\label{sec:experiment}
+
+\paragraph{Wind scenarios.}
+Let $f_t$ be the forecast wind output per MW of capacity and $\overline{K}$ the installed wind capacity. A scenario adds a random error $e_t$ to the forecast. Forecast errors persist from hour to hour, so we let each error depend on the previous one:
+\begin{equation}
+e_{t} = \varphi\, e_{t-1} + \sqrt{1-\varphi^2}\,\sigma\,\varepsilon_t, \qquad e_1 = \sigma \varepsilon_1 .
+\end{equation}
+Here the $\varepsilon_t$ are independent standard normal variables, $\varphi$ sets how strongly an error carries over and $\sigma$ is the standard deviation of the error in every hour. The available wind is
+\begin{equation}
+W_{ts} = \overline{K} \min\{1, \max\{0,\, f_t + e_{ts}\}\}.
+\end{equation}
+We take three values of $\sigma$ from the day-ahead forecast errors reported by Hodge et al.~\cite{hodge2012}: 0.05 for the large and dispersed fleets of Germany, Spain and Denmark, 0.08 for Ireland and 0.12 for the concentrated fleet in Texas. The same study finds that large errors are more frequent than a normal distribution predicts, so our scenarios understate them. We set $\varphi = 0.9$. This value is an assumption because we found no published estimate.
+
+\paragraph{Instances.}
+We solve each day for installed wind of 3.2, 6, 9 and 12~GW and for each value of $\sigma$, a total of 48 instances. The first capacity is the one in service in October 2026. For each instance we compute four deterministic plans and one stochastic plan on 200 scenarios, then evaluate all five on the same 500 new scenarios. Random seeds are shared across instances. We chose 200 scenarios because plans built on 50 were not stable on the cold-snap day. With 12~GW of wind and $\sigma = 0.08$ the evaluated cost ranged from \$68.25M to \$68.97M across six samples of 50, against \$68.19M to \$68.25M across three samples of 200. Each stochastic plan takes under a minute to compute.
+
+\paragraph{Measures.}
+The \emph{saving} of the stochastic plan over a deterministic plan is the mean difference in evaluated cost, computed scenario by scenario, with a 95\% confidence interval. We report it against the best of the four rules for each instance. Note that this benchmark is generous to the rule because the best $\alpha$ is chosen on the same scenarios used to evaluate it.
+
+\section{Results}\label{sec:results}
+
+\subsection{Effect of wind capacity and forecast error}\label{sec:when}
+
+Figure~\ref{fig:savings} shows the saving of the stochastic plan over the best rule for every instance. Table~\ref{tab:savings} in the appendix gives the same savings in dollars.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/savings.pdf}
+\caption{Saving of the stochastic plan over the best of the four reserve rules as a percentage of the rule's expected daily cost. Darker cells indicate larger savings. Values in gray are not statistically different from zero.}
+\label{fig:savings}
+\end{figure}
+
+With the 3.2~GW of wind in service in late 2026 there is little to gain from the stochastic plan. On the typical, windy and wind-ramp days the costs of the two plans differ by less than \$\num{1000} in all nine instances. The cold-snap day is the only one with a statistically significant saving, at most 0.2 percent of a \$141M daily cost.
+
+As the installed wind and the forecast error increase, so do the savings. With 12~GW of wind and $\sigma = 0.12$ the stochastic plan saves 6.5 percent on the typical day, 2.1 percent (\$1.6M) on the cold-snap day, 33 percent on the windy day and 29 percent on the wind-ramp day. Across the 48 instances the saving is significantly positive in 28 and significantly negative in one, where the stochastic plan costs \$\num{6000} (0.4 percent) more. A loss of this size is consistent with sampling error because the stochastic plan is optimal only for its 200 sampled scenarios. Table~\ref{tab:outcomes} reports the expected outcomes for the four instances with 12~GW of wind and $\sigma = 0.12$.
+
+\input{outcomes}
+
+\subsection{Source of the savings}\label{sec:why}
+
+Increasing $\alpha$ rarely changes the deterministic plan. The 3.7~GW of fast capacity counts as reserve, and in most instances it alone covers the contingency plus 30 percent of expected wind. On the typical, windy and wind-ramp days the four rules therefore produce the same commitment at every wind level but one. The rule is satisfied by capacity that the plan does not expect to use, and it does not consider what that capacity costs. The gas turbines cost \$27 to \$32/MWh against \$17 to \$23/MWh for the combined cycles, and the oil turbines cost \$300 to \$410/MWh. Fast capacity that is producing also no longer counts as reserve. A large wind shortfall therefore leads to a reserve shortfall and sometimes to unserved demand.
+
+The stochastic plan hedges by starting more slow units in advance. Figure~\ref{fig:ramp} shows the wind-ramp day with 12~GW of wind and $\sigma = 0.12$. The rule has roughly enough slow capacity on to serve the forecast of remaining demand. The stochastic plan has 1.3 to 2.8~GW more in every hour, enough for most of the range. As a result the expected output of the fast units falls from \num{9600} to \num{1100}~MWh.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/ramp.pdf}
+\caption{The wind-ramp day with 12~GW of wind and $\sigma = 0.12$. (a)~The slow capacity that each plan has on, against the remaining demand. Demand above this capacity must be served by fast units. Capacity above the demand must still run at its minimum output. (b)~Daily cost over the 500 evaluation scenarios, where lower is better. Boxes span the middle half of the scenarios and whiskers the 5th to 95th percentiles. The line is the median and the diamond is the mean.}
+\label{fig:ramp}
+\end{figure}
+
+This hedge is not free. The extra units must be started and must produce at least their minimum output, which displaces wind when wind is plentiful. Expected curtailment rises from \num{6100} to \num{12900}~MWh. Panel~(b) shows the resulting trade-off. The median costs of the two plans differ by less than 2 percent, and the rule is the cheaper plan in 49 percent of the scenarios. When total wind over the day is above its median the rule is cheaper in 88 percent of the scenarios, by \$\num{100000} on average. When it is below its median the stochastic plan is cheaper in 89 percent of the scenarios, by \$1.9M on average.
+
+The gap is widest in the worst scenarios. The 95th percentile of the daily cost is \$7.3M under the rule and \$2.8M under the stochastic plan. The highest cost is \$45M against \$5.5M. Hourly prices show the same pattern, with a 95th percentile that peaks at \$\num{1396}/MWh under the rule and \$32/MWh under the stochastic plan. The 25 scenarios with the largest savings account for 60 percent of the total saving. On average the stochastic plan costs \$2.18M per day against \$3.09M, a saving of \$\num{908000}. A little over half of it is avoided penalties and the rest is fuel.
+
+\subsection{The cold-snap day}\label{sec:cold}
+
+On the cold-snap day gas costs \$173/MMBtu. Running a gas-fired unit then costs \$\num{1190} to \$\num{1900}/MWh, while an oil-fired unit costs about \$200/MWh. The oil turbines therefore run for much of the day and cannot also serve as reserve. Spare capacity is scarce, so on this day a higher $\alpha$ does commit more combined cycles. Once the installed wind reaches 9~GW the best rule has $\alpha$ of 0.2 or 0.3.
+
+The stochastic plan still does better because the right amount of reserve depends on the size of the forecast error, which the rule ignores. With 12~GW of wind the rules commit at most eight or nine of the most efficient combined cycles. The stochastic plan commits nine, ten and eleven as $\sigma$ rises from 0.05 to 0.12. It saves \$0.3M to \$1.6M per day over the best rule. At $\sigma = 0.12$ it saves \$7.0M per day over the rule with $\alpha = 0$.
+
+\section{Discussion}\label{sec:discussion}
+
+We compared a deterministic plan protected by a reserve rule with a two-stage stochastic plan on a test system built from public data. The two are nearly equivalent at the current level of installed wind, and the stochastic plan becomes more valuable as installed wind and forecast errors grow. A reserve rule guarantees that spare capacity is available but not that it is cheap to use. On this system most of the spare capacity is in fast units that can be expensive to run. The stochastic plan weighs the cost of starting more low-cost units against the cost of relying on fast units and penalties. It accepts a slightly higher cost on favorable days and avoids very high costs on unfavorable ones. Tuning the rule does not close the gap when the errors are large because the right amount of reserve changes with the day and with the size of the error.
+
+Several limitations apply. The model has a single location and ignores the transmission network, which would make reserve scarcer. Each unit burns one fuel, although many gas plants in New England can switch to oil. This would lower both the costs and the savings on the cold-snap day. Forecast errors are normal in the model but large errors are more frequent in practice, which likely leads us to understate the savings. Only wind is uncertain. We study four days, so the results show how the savings vary with conditions and should not be read as an annual figure. Finally, comparing against the best rule in hindsight favors the rule.
+
+\FloatBarrier
+\begin{thebibliography}{99}
+\small
+\bibitem{eia930} U.S. Energy Information Administration. Hourly Electric Grid Monitor, Form EIA-930, six-month balance files, 2026.
+\bibitem{eia860m} U.S. Energy Information Administration. Preliminary Monthly Electric Generator Inventory (EIA-860M), October 2026.
+\bibitem{eia923} U.S. Energy Information Administration. Power Plant Operations Report (EIA-923), 2025 final data.
+\bibitem{eiaspot} U.S. Energy Information Administration. Daily spot prices: Henry Hub natural gas; New York Harbor ultra-low-sulfur diesel and No.~2 heating oil.
+\bibitem{eiaalgonquin} U.S. Energy Information Administration. Today in Energy, September 2026: New England natural gas prices relative to Henry Hub.
+\bibitem{reuters2026} Reuters. US Northeast spot natgas and power prices hit record highs as Arctic blast boosts heating demand, freezes gas wells. 27 January 2026.
+\bibitem{ferc2014} Federal Energy Regulatory Commission. Order on Tariff Filing, ISO New England Inc., Docket ER14-1050, 30 May 2014.
+\bibitem{rtsgmlc} C.~Barrows et al. The IEEE Reliability Test System: A proposed 2019 update. \emph{IEEE Transactions on Power Systems}, 35(1):119--127, 2020.
+\bibitem{palmintier2014} B.~S. Palmintier and M.~D. Webster. Heterogeneous unit clustering for efficient operational flexibility modeling. \emph{IEEE Transactions on Power Systems}, 29(3):1089--1098, 2014.
+\bibitem{rajan2005} D.~Rajan and S.~Takriti. Minimum up/down polytopes of the unit commitment problem with start-up costs. IBM Research Report RC23628, 2005.
+\bibitem{papavasiliou2013} A.~Papavasiliou and S.~S. Oren. Multiarea stochastic unit commitment for high wind penetration in a transmission constrained network. \emph{Operations Research}, 61(3):578--592, 2013.
+\bibitem{oneill2005} R.~P. O'Neill, P.~M. Sotkiewicz, B.~F. Hobbs, M.~H. Rothkopf and W.~R. Stewart. Efficient market-clearing prices in markets with nonconvexities. \emph{European Journal of Operational Research}, 164(1):269--285, 2005.
+\bibitem{hodge2012} B.-M. Hodge, D.~Lew, M.~Milligan, H.~Holttinen, S.~Sillanp\"a\"a, E.~G\'omez-L\'azaro, R.~Scharff, L.~S\"oder, X.~G. Lars\'en, G.~Giebel, D.~Flynn and J.~Dobschinski. Wind power forecasting error distributions: An international comparison. NREL/CP-5500-56130, 11th International Workshop on Large-Scale Integration of Wind Power into Power Systems, 2012.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Savings in dollars}
+
+\input{savings}
+\end{document}

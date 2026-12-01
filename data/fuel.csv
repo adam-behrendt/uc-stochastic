@@ -1,0 +1,5 @@
+day,date,gas,ulsd,heating_oil,coal,gas_source
+cold,2026-01-27,173.0,17.23,16.04,2.48,https://boereport.com/2026/01/27/us-northeast-spot-natgas-and-power-prices-hit-record-highs-as-arctic-blast-boosts-heating-demand-freezes-gas-wells
+typical,2026-03-05,2.9,25.63,24.35,2.48,EIA Henry Hub daily spot
+windy,2026-10-30,2.42,35.49,33.99,2.48,EIA Henry Hub daily spot
+ramp,2026-10-02,2.9,34.02,32.23,2.48,EIA Henry Hub daily spot

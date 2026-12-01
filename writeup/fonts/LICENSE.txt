@@ -1,0 +1,2 @@
+TeX Gyre Pagella (regular and italic), by GUST e-foundry.
+Distributed under the GUST Font License: https://www.gust.org.pl/projects/e-foundry/licenses

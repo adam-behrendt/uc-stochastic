@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Downloaded source data
+data/raw/
+
+.env
+
+# LaTeX build files
+writeup/*.aux
+writeup/*.log
+writeup/*.out
+writeup/*.synctex.gz
+writeup/*.fdb_latexmk
+writeup/*.fls
+
+
+.DS_Store

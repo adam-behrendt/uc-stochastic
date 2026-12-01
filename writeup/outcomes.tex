@@ -1,0 +1,25 @@
+\begin{table}[ht]
+\centering
+\small
+\caption{Expected daily outcomes for the instances with 12~GW of wind and $\sigma = 0.12$. Unserved is demand that is not served, Shortfall is reserve below its requirement and Curtailed is wind that is discarded.}
+\label{tab:outcomes}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Day & Plan & \makecell[r]{Cost\\(\$M)} & \makecell[r]{Unserved\\(MWh)} & \makecell[r]{Shortfall\\(MWh)} & \makecell[r]{Curtailed\\(MWh)} \\
+\midrule
+Typical & Rule, $\alpha = 0$ & 2.65 & 0 & 80 & 4,085 \\
+ & Stochastic & 2.48 & 0 & 0 & 5,501 \\
+\addlinespace
+Cold snap & Rule, $\alpha = 0$ & 81.46 & 825 & 3,725 & 3,670 \\
+ & Best rule, $\alpha = 0.3$ & 76.05 & 291 & 2,141 & 3,677 \\
+ & Stochastic & 74.42 & 39 & 966 & 3,680 \\
+\addlinespace
+Windy & Rule, $\alpha = 0$ & 1.11 & 16 & 202 & 27,034 \\
+ & Best rule, $\alpha = 0.3$ & 0.86 & 6 & 150 & 32,626 \\
+ & Stochastic & 0.58 & 0 & 3 & 35,405 \\
+\addlinespace
+Wind ramp & Rule, $\alpha = 0$ & 3.09 & 19 & 302 & 6,112 \\
+ & Stochastic & 2.18 & 0 & 3 & 12,944 \\
+\bottomrule
+\end{tabular}
+\end{table}

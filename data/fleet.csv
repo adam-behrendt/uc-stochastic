@@ -1,0 +1,8 @@
+name,fuel,units,unit_mw,heat_rate,pmin,ramp,min_up,min_down,start_fuel,fast_start
+cc_efficient,gas,12,364.5,6875.0,0.479,0.7,8,5,12.78,False
+cc_mid,gas,8,563.4,7422.0,0.479,0.7,8,5,12.78,False
+cc_old,gas,15,343.4,7868.0,0.479,0.7,8,5,12.78,False
+oil_steam,heating_oil,6,602.7,12168.0,0.4,1.0,8,8,47.98,False
+coal,coal,1,438.0,11338.0,0.4,0.686,24,48,28.9,False
+gas_ct,gas,18,96.0,10955.0,0.4,1.0,3,3,20.41,True
+oil_ct,ulsd,33,58.8,11631.0,0.4,1.0,1,1,0.25,True
