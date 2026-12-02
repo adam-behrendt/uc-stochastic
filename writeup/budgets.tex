@@ -1,0 +1,17 @@
+\begin{table}[ht]
+\centering
+\small
+\caption{Robust plans by shock budget $\Gamma$ for the instances with 12~GW of wind and $\sigma = 0.12$. Each cell gives the expected daily cost and, in parentheses, the worst-case cost over all paths with at most 3 shocks (\$M). Coverage is the share of sampled error paths whose largest shortfall is within the set.}
+\label{tab:budgets}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Plan & Coverage & Typical & Cold snap & Windy & Wind ramp \\
+\midrule
+Robust, $\Gamma = 1$ & 84\% & 2.48 (3.44) & 75.46 (128.18) & 0.70 (2.74) & 2.66 (10.51) \\
+Robust, $\Gamma = 2$ & 96\% & 2.48 (3.44) & 76.28 (112.34) & 0.59 (1.39) & 2.25 (4.04) \\
+Robust, $\Gamma = 3$ & 99\% & 2.51 (3.39) & 79.90 (107.51) & 0.61 (0.90) & 2.26 (2.85) \\
+\addlinespace
+Stochastic & -- & 2.48 (3.50) & 74.42 (125.59) & 0.58 (1.24) & 2.18 (3.09) \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -27,6 +27,18 @@
   "coal"
  ],
  "scenarios": 500,
+ "budget": [
+  1,
+  2,
+  3
+ ],
+ "reference": 3,
+ "shock": 2.0,
+ "coverage": [
+  0.835,
+  0.962,
+  0.994
+ ],
  "quantiles": [
   0.0,
   0.05,

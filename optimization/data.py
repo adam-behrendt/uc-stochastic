@@ -14,6 +14,14 @@ def frozen(a) -> np.ndarray:
     return a
 
 
+def shock_response(hours: int, persistence: float = 0.9) -> np.ndarray:
+    """(t, tau) forecast error in hour t per unit shock in hour tau, for the AR(1) errors of Scenarios.sample."""
+    lag = np.subtract.outer(np.arange(hours), np.arange(hours))
+    response = np.where(lag >= 0, persistence ** np.abs(lag), 0.0) * np.sqrt(1 - persistence**2)
+    response[:, 0] = persistence ** np.arange(hours)
+    return response
+
+
 @dataclass(frozen=True)
 class Cluster:
     """A group of identical thermal units."""
@@ -86,6 +94,14 @@ class Scenarios:
         for t in range(1, error.shape[1]):
             error[:, t] = persistence * error[:, t - 1] + np.sqrt(1 - persistence**2) * shocks[:, t]
         return cls(wind_mw * np.clip(day.wind_cf + error, 0, 1), np.full(n, 1 / n))
+
+    @classmethod
+    def shocked(
+        cls, day: Day, wind_mw: float, sigma: float, shocks, size: float, persistence: float = 0.9
+    ) -> "Scenarios":
+        """The single path with a downward shock of `size` standard deviations in each hour flagged in `shocks`."""
+        error = -size * sigma * shock_response(len(day.wind_cf), persistence) @ np.asarray(shocks, dtype=float)
+        return cls(wind_mw * np.clip(day.wind_cf + error, 0, 1), np.ones(1))
 
 
 def load_fleet() -> tuple[Cluster, ...]:

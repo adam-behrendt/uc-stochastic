@@ -6,16 +6,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib import font_manager
-from matplotlib.colors import LinearSegmentedColormap, PowerNorm
-from tables import DAYS, FOCUS, read_index, read_instance, saving
+from tables import BASELINE, DAYS, FOCUS, best_rule, read_index, read_instance, robust
 
 HERE = Path(__file__).parent
 FIGURES = HERE / "figures"
 FLEET = HERE.parent / "data" / "fleet.csv"
 
 INK, MUTED, GRID, BAND = "#191919", "#666666", "#e6e6e6", "#dcdcdc"
-RULE, STOCH = "#f47230", "#257de0"
-BLUES = ["#eef5fe", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+RULE, ROBUST, STOCH = "#f47230", "#2f9e6e", "#257de0"
 WIDTH = 6.2  # text width, inches
 
 for f in (HERE / "fonts").glob("*.otf"):
@@ -60,7 +58,7 @@ def ramp_day(day="ramp", wind=FOCUS[0], sigma=FOCUS[1]):
     instance, index = read_instance(day, wind, sigma), read_index()
     unit_mw = pd.read_csv(FLEET, index_col="name").unit_mw
     hours = np.arange(1, 25)
-    plans = {"det_0": ("Reserve rule", RULE), "stoch": ("Stochastic plan", STOCH)}
+    plans = {BASELINE: ("Reserve rule", RULE), robust(): ("Robust plan", ROBUST), "stoch": ("Stochastic plan", STOCH)}
 
     def slow_capacity(plan):  # GW switched on
         return sum(np.array(n) * unit_mw[g] for g, n in zip(index["slow"], plan["commitment"])) / 1e3
@@ -108,40 +106,59 @@ def ramp_day(day="ramp", wind=FOCUS[0], sigma=FOCUS[1]):
     save(fig, "ramp")
 
 
-def savings_grid():
-    """Saving over the best rule, as a percentage of its cost, by wind capacity and error size for each day."""
+def savings_by_wind(sigma=FOCUS[1]):
+    """Saving of each plan over the baseline, in expected cost and in the 95th percentile of cost, by installed wind."""
     index = read_index()
-    winds, sigmas = index["wind_mw"], index["sigma"]
+    winds, q95 = index["wind_mw"], index["quantiles"].index(0.95)
     titles = {"typical": "Typical day", "cold": "Cold snap", "windy": "Windy day", "ramp": "Wind-ramp day"}
-    cmap, norm = LinearSegmentedColormap.from_list("blues", BLUES), PowerNorm(0.5, vmin=0, vmax=35)
-    fig, axes = plt.subplots(1, len(DAYS), figsize=(WIDTH, 2.5), sharey=True, layout="constrained")
-    fig.get_layout_engine().set(wspace=0.03)
-    for ax, day in zip(axes, DAYS):
-        cells = [[saving(read_instance(day, wind, sigma)) for sigma in sigmas] for wind in winds]
-        percent = np.array([[c[1] for c in row] for row in cells])
-        mesh = ax.pcolormesh(np.clip(percent, 0, None), cmap=cmap, norm=norm, edgecolors="white", linewidth=1.5)
-        for (i, j), value in np.ndenumerate(percent):
-            text = "0" if abs(value) < 0.05 else f"{value:.1f}".replace("-", "\u2212")
-            significant = cells[i][j][2]
-            color = "white" if norm(max(value, 0)) > 0.5 else (INK if significant else MUTED)
-            ax.text(j + 0.5, i + 0.5, text, ha="center", va="center", fontsize=8, color=color)
+    plans = {
+        "rule": ("Best reserve rule", RULE, "o"),
+        "robust": ("Robust plan", ROBUST, "s"),
+        "stoch": ("Stochastic plan", STOCH, "D"),
+    }
+    rows = {"mean": "Saving in expected cost (%)", "q95": "Saving in 95th-percentile\ncost (%)"}
+
+    def percent(instance, key, measure):
+        base, plan = instance["plans"][BASELINE]["cost"], instance["plans"][key]["cost"]
+        if measure == "mean":
+            return 100 * (base["mean"] - plan["mean"]) / base["mean"]
+        return 100 * (base["quantiles"][q95] - plan["quantiles"][q95]) / base["quantiles"][q95]
+
+    def interval(instance, key):
+        if key == BASELINE:
+            return 0.0
+        low, high = instance["gain"][key]["ci"]
+        return 100 * (high - low) / 2 / instance["plans"][BASELINE]["cost"]["mean"]
+
+    fig, axes = plt.subplots(len(rows), len(DAYS), figsize=(WIDTH, 3.9), sharex=True, layout="constrained")
+    fig.get_layout_engine().set(wspace=0.04, hspace=0.08)
+    gw = [w / 1e3 for w in winds]
+    for row, (measure, label) in zip(axes, rows.items()):
+        for ax, day in zip(row, DAYS):
+            instances = [read_instance(day, wind, sigma) for wind in winds]
+            keys = {
+                "rule": [best_rule(i) for i in instances],
+                "robust": [robust()] * len(winds),
+                "stoch": ["stoch"] * len(winds),
+            }
+            for name, (legend, color, marker) in plans.items():
+                values = [percent(i, k, measure) for i, k in zip(instances, keys[name])]
+                ax.plot(gw, values, color=color, marker=marker, markersize=3.5, lw=1.3, label=legend)
+                if measure == "mean":  # 95% interval of the paired difference from the baseline
+                    half = [interval(i, k) for i, k in zip(instances, keys[name])]
+                    ax.errorbar(gw, values, yerr=half, fmt="none", ecolor=color, elinewidth=0.8, capsize=1.5)
+            ax.axhline(0, color=MUTED, lw=0.6)
+            ax.set_xticks(gw, [f"{w:.1f}".removesuffix(".0") for w in gw])
+            ax.set_ylim(bottom=min(ax.get_ylim()[0], -1), top=max(ax.get_ylim()[1], 5))
+        row[0].set_ylabel(label)
+    for ax, day in zip(axes[0], DAYS):
         ax.set_title(titles[day])
-        ax.set_xticks(np.arange(len(sigmas)) + 0.5, [f"{s:.2f}" for s in sigmas])
-        ax.set_yticks(np.arange(len(winds)) + 0.5, [f"{w / 1e3:.1f}".removesuffix(".0") for w in winds])
-        ax.tick_params(length=0)
-        ax.grid(False)
-        for spine in ax.spines.values():
-            spine.set_visible(False)
-    axes[0].set_ylabel("Installed wind (GW)")
-    fig.supxlabel("Wind forecast error \u03c3 (fraction of installed wind capacity)", fontsize=9)
-    bar = fig.colorbar(mesh, ax=axes, shrink=0.9, aspect=18, pad=0.02, ticks=[0, 1, 5, 10, 20, 30])
-    bar.set_label("Saving (%)", fontsize=8)
-    bar.ax.tick_params(labelsize=7, length=0)
-    bar.outline.set_visible(False)
+    fig.supxlabel("Installed wind (GW)", fontsize=9)
+    axes[0][0].legend(loc="upper left", frameon=False, fontsize=7, handlelength=1.6)
     save(fig, "savings")
 
 
 if __name__ == "__main__":
     FIGURES.mkdir(exist_ok=True)
     ramp_day()
-    savings_grid()
+    savings_by_wind()

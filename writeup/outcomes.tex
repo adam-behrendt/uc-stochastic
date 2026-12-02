@@ -1,25 +1,29 @@
 \begin{table}[ht]
 \centering
 \small
-\caption{Expected daily outcomes for the instances with 12~GW of wind and $\sigma = 0.12$. Unserved is demand that is not served, Shortfall is reserve below its requirement and Curtailed is wind that is discarded.}
+\caption{Outcomes for the instances with 12~GW of wind and $\sigma = 0.12$. Expected is the mean daily cost over the evaluation scenarios. Worst case is the highest daily cost over all wind paths with at most 3 shocks. The baseline is the plan with no wind reserve, and the best rule is listed where it differs from the baseline. Unserved is demand that is not served, Shortfall is reserve below its requirement and Curtailed is wind that is discarded, all as expected values per day.}
 \label{tab:outcomes}
-\begin{tabular}{@{}llrrrr@{}}
+\begin{tabular}{@{}llrrrrr@{}}
 \toprule
-Day & Plan & \makecell[r]{Cost\\(\$M)} & \makecell[r]{Unserved\\(MWh)} & \makecell[r]{Shortfall\\(MWh)} & \makecell[r]{Curtailed\\(MWh)} \\
+Day & Plan & \makecell[r]{Expected\\(\$M)} & \makecell[r]{Worst case\\(\$M)} & \makecell[r]{Unserved\\(MWh)} & \makecell[r]{Shortfall\\(MWh)} & \makecell[r]{Curtailed\\(MWh)} \\
 \midrule
-Typical & Rule, $\alpha = 0$ & 2.65 & 0 & 80 & 4,085 \\
- & Stochastic & 2.48 & 0 & 0 & 5,501 \\
+Typical & Baseline & 2.65 & 5.87 & 0 & 80 & 4,085 \\
+ & Robust & 2.51 & 3.39 & 0 & 0 & 8,534 \\
+ & Stochastic & 2.48 & 3.50 & 0 & 0 & 5,501 \\
 \addlinespace
-Cold snap & Rule, $\alpha = 0$ & 81.46 & 825 & 3,725 & 3,670 \\
- & Best rule, $\alpha = 0.3$ & 76.05 & 291 & 2,141 & 3,677 \\
- & Stochastic & 74.42 & 39 & 966 & 3,680 \\
+Cold snap & Baseline & 81.46 & 185.78 & 825 & 3,725 & 3,670 \\
+ & Best rule, $\alpha = 0.3$ & 76.05 & 140.70 & 291 & 2,141 & 3,677 \\
+ & Robust & 79.90 & 107.51 & 9 & 172 & 3,770 \\
+ & Stochastic & 74.42 & 125.59 & 39 & 966 & 3,680 \\
 \addlinespace
-Windy & Rule, $\alpha = 0$ & 1.11 & 16 & 202 & 27,034 \\
- & Best rule, $\alpha = 0.3$ & 0.86 & 6 & 150 & 32,626 \\
- & Stochastic & 0.58 & 0 & 3 & 35,405 \\
+Windy & Baseline & 1.11 & 7.82 & 16 & 202 & 27,034 \\
+ & Best rule, $\alpha = 0.3$ & 0.86 & 5.14 & 6 & 150 & 32,626 \\
+ & Robust & 0.61 & 0.90 & 0 & 5 & 38,220 \\
+ & Stochastic & 0.58 & 1.24 & 0 & 3 & 35,405 \\
 \addlinespace
-Wind ramp & Rule, $\alpha = 0$ & 3.09 & 19 & 302 & 6,112 \\
- & Stochastic & 2.18 & 0 & 3 & 12,944 \\
+Wind ramp & Baseline & 3.09 & 16.29 & 19 & 302 & 6,112 \\
+ & Robust & 2.26 & 2.85 & 0 & 3 & 22,112 \\
+ & Stochastic & 2.18 & 3.09 & 0 & 3 & 12,944 \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -1,7 +1,7 @@
 [project]
 name = "uc-stochastic"
 version = "0.1.0"
-description = "A reserve rule versus two-stage stochastic unit commitment under wind uncertainty"
+description = "A reserve rule, a stochastic program and a robust program for unit commitment under wind uncertainty"
 requires-python = ">=3.12"
 dependencies = [
     "highspy",

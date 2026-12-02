@@ -1,7 +1,9 @@
+from itertools import combinations
+
 import numpy as np
 import pytest
 
-from optimization import UC, Cluster, Day, Scenarios, load_day, load_fleet
+from optimization import UC, Adversary, Cluster, Day, Scenarios, load_day, load_fleet, robust_plan
 from optimization.model import MIP_GAP
 
 
@@ -44,11 +46,11 @@ def test_constraint_shapes(real):
     fast = len(fleet) - len(slow)
     expected = {
         "transition": (len(slow) * T, {4}),
-        "p_max": (len(slow) * T * S, {2}),
-        "p_min": (len(slow) * T * S, {2}),
+        "y_max": (len(slow) * T * S, {2}),
+        "y_min": (len(slow) * T * S, {2}),
         "ramp_up": (len(slow) * T * S, {3}),
         "ramp_down": (len(slow) * T * S, {3}),
-        "p_max_fast": (fast * T * S, {1}),
+        "y_max_fast": (fast * T * S, {1}),
         "balance": (T * S, {G + 2}),
         "reserve": (T * S, {2 * len(slow) + fast + 1}),
     }
@@ -194,3 +196,89 @@ def test_sampled_errors_have_target_spread_and_persistence():
     assert error.std() == pytest.approx(0.08, rel=0.02)
     assert np.corrcoef(error[:, 1:].ravel(), error[:, :-1].ravel())[0, 1] == pytest.approx(0.9, abs=0.01)
     assert s.prob.sum() == pytest.approx(1)
+
+
+# Robust plan. A shock lowers wind by `size` standard deviations and then decays like a forecast error.
+
+
+def test_worst_case_objective_is_the_dearest_scenario():
+    fleet = (cluster("cheap", pmin=0.0), cluster("dear", heat_rate=20_000, pmin=0.0))
+    scenarios = Scenarios(np.array([[0.0], [100.0]]), np.array([0.25, 0.75]))  # costs 2000 and 500
+    assert UC(fleet, day([150]), scenarios, contingency=0.0).solve().cost == pytest.approx(875)
+    assert UC(fleet, day([150]), scenarios, contingency=0.0, worst_case=True).solve().cost == pytest.approx(2000)
+
+
+def test_shock_decays_and_wind_stays_nonnegative():
+    d = day(np.full(6, 1000.0), wind_cf=np.full(6, 0.5))
+    wind = Scenarios.shocked(d, 100.0, 0.1, [0, 0, 1, 0, 0, 0], size=2.0).wind[0]
+    drop = 100 * 2.0 * 0.1 * np.sqrt(1 - 0.9**2)
+    assert wind == pytest.approx([50, 50, 50 - drop, 50 - 0.9 * drop, 50 - 0.81 * drop, 50 - 0.729 * drop])
+    first = Scenarios.shocked(d, 100.0, 0.1, [1, 0, 0, 0, 0, 0], size=2.0).wind[0]
+    assert first[:2] == pytest.approx([30, 32])  # the first error has the full standard deviation
+    low = day(np.full(6, 1000.0), wind_cf=np.full(6, 0.05))
+    assert Scenarios.shocked(low, 100.0, 0.1, np.ones(6), size=2.0).wind.min() == 0
+
+
+def small_system(wind_cf):
+    fleet = (
+        cluster("base", units=3, ramp=0.6, min_up=2, start_fuel=5.0),
+        cluster("peaker", mw=40, units=2, heat_rate=30_000, fast=True),
+    )
+    d = day([180, 260, 320, 300, 240, 200], wind_cf=np.asarray(wind_cf, dtype=float))
+    return fleet, d
+
+
+@pytest.mark.parametrize("wind_cf", [[0.5, 0.6, 0.7, 0.6, 0.5, 0.4], [0.1, 0.5, 0.05, 0.3, 0.1, 0.6]])
+@pytest.mark.parametrize("contingency", [0.0, 60.0])
+def test_adversary_matches_enumeration(wind_cf, contingency):
+    # The second forecast is low enough that shocks drive wind to zero in some hours.
+    fleet, d = small_system(wind_cf)
+    wind_mw, sigma, budget = 200.0, 0.2, 2
+    u = UC(fleet, d, Scenarios.forecast(d, wind_mw), contingency=contingency).solve().commitment
+    costs = []
+    for n in range(budget + 1):
+        for hours in combinations(range(6), n):
+            path = Scenarios.shocked(d, wind_mw, sigma, np.isin(np.arange(6), hours), size=2.0)
+            costs.append(UC(fleet, d, path, commitment=u, contingency=contingency).solve().cost)
+    adversary = Adversary(fleet, d, wind_mw, sigma, budget, contingency=contingency)
+    assert adversary.solve(u)[1] == pytest.approx(max(costs), rel=1e-6)
+    assert Adversary(fleet, d, wind_mw, sigma, 0, contingency=contingency).solve(u)[1] == pytest.approx(costs[0])
+
+
+def test_robust_plan_by_hand():
+    # Forecast wind is 60 MW, so 90 MW remains and one unit is enough. One shock removes 40 MW of wind.
+    # One unit would then shed 30 MW, so the robust plan runs two and pays 130 MW x $10 in the worst case.
+    fleet, d = (cluster("base", units=2),), day([150], wind_cf=np.array([0.6]))
+    assert UC(fleet, d, Scenarios.forecast(d, 100.0), contingency=0.0).solve().commitment.item() == pytest.approx(1)
+    robust = robust_plan(fleet, d, 100.0, 0.2, budget=1, contingency=0.0)
+    assert robust.plan.commitment.item() == pytest.approx(2)
+    assert robust.worst_case == pytest.approx(1300)
+
+
+def test_robust_plan_on_a_real_day():
+    fleet, d = load_fleet(), load_day("ramp")
+    wind_mw, sigma, budget = 12_000, 0.12, 2
+    robust = robust_plan(fleet, d, wind_mw, sigma, budget)
+    lower, upper = np.array(robust.bounds).T
+    assert np.all(np.diff(lower) >= -2 * MIP_GAP * lower[:-1])  # each added path can only raise the lower bound
+    assert upper[-1] - lower[-1] <= 1e-3 * upper[-1]
+
+    adversary = Adversary(fleet, d, wind_mw, sigma, budget)
+    path, worst = adversary.solve(robust.plan.commitment)
+    assert worst == pytest.approx(robust.worst_case)
+    assert UC(fleet, d, path, commitment=robust.plan.commitment).solve().cost == pytest.approx(worst, rel=1e-6)
+
+    forecast_plan = UC(fleet, d, Scenarios.forecast(d, wind_mw)).solve()
+    assert robust.worst_case < adversary.solve(forecast_plan.commitment)[1]
+
+
+def test_robust_plan_matches_direct_solution_over_all_paths():
+    # With one shock there are 25 paths, few enough to give each its own dispatch and solve in one step.
+    fleet, d = load_fleet(), load_day("windy")
+    wind_mw, sigma = 9_000, 0.12
+    paths = [Scenarios.shocked(d, wind_mw, sigma, np.arange(24) == h, size=2.0).wind[0] for h in range(24)]
+    paths.append(wind_mw * d.wind_cf)
+    direct = UC(fleet, d, Scenarios(np.array(paths), np.full(25, 1 / 25)), worst_case=True).solve()
+    robust = robust_plan(fleet, d, wind_mw, sigma, budget=1)
+    assert robust.worst_case == pytest.approx(direct.cost, rel=2e-3)
+    assert len(robust.bounds) < 25
